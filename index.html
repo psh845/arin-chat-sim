@@ -677,8 +677,8 @@
     const MODE_META = {
       gemini: {
         label: "Gemini",
-        model: "gemini-2.5-flash",
-        fallbackModel: "gemini-2.5-flash-lite",
+        model: "gemini-2.5-flash-lite",
+        fallbackModel: "gemini-2.5-flash",
         keyLabel: "Gemini API Key",
         placeholder: "AIza..."
       },
@@ -1122,7 +1122,7 @@
     async function requestAI(userText) {
       if (currentEngine === "gemini") {
         const result = await requestGemini(userText);
-        if (result.usedModel === MODE_META.gemini.fallbackModel) {
+        if (result.usedModel.includes("flash-lite")) {
           modeBadge.textContent = "Mode: Gemini Lite";
         } else {
           modeBadge.textContent = "Mode: Gemini";
