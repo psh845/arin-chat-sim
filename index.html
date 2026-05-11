@@ -160,6 +160,16 @@
       object-fit: contain;
       display: block;
       padding: 6px;
+      opacity: 1;
+      transform: scale(1);
+      filter: saturate(1);
+      transition: opacity 0.2s ease, transform 0.2s ease, filter 0.2s ease;
+    }
+
+    .character-frame img.is-changing {
+      opacity: 0.35;
+      transform: scale(0.985);
+      filter: saturate(0.8);
     }
 
     .chat-panel {
@@ -210,6 +220,11 @@
       justify-content: flex-end;
     }
 
+    .message-row.system {
+      align-self: center;
+      max-width: 94%;
+    }
+
     .avatar {
       width: 34px;
       height: 34px;
@@ -247,6 +262,17 @@
       border: 1px solid var(--pink-300);
       color: #442833;
       border-bottom-right-radius: 6px;
+    }
+
+    .system .bubble {
+      background: rgba(255, 246, 250, 0.9);
+      border: 1px dashed #f2b6cb;
+      color: #9a4f68;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: none;
+      text-align: center;
     }
 
     .typing .bubble {
@@ -743,7 +769,19 @@
     let isSending = false;
     let affinity = Number(localStorage.getItem("arin.affinity") || localStorage.getItem("arin.affection")) || 15;
     const conversation = [];
+    const MAX_CONTEXT_TURNS = 20;
+    let imageTransitionTimer = null;
     const INITIAL_GREETING = "왔어? 딱히 기다린 건 아니거든. 그냥... 심심해서 앉아 있었을 뿐이야.";
+    const AFFINITY_EVENTS = [
+      {
+        threshold: 40,
+        message: "아린의 표정이 조금 누그러졌다. 이제는 마냥 차갑지만은 않은 것 같다."
+      },
+      {
+        threshold: 80,
+        message: "아린이 시선을 피하며 얼굴을 붉혔다. 특별한 분위기가 흐르기 시작했다."
+      }
+    ];
 
     function clamp(value, min, max) {
       return Math.min(max, Math.max(min, value));
@@ -766,7 +804,15 @@
     function updateStatusUI() {
       affinityValue.textContent = affinity;
       moodValue.textContent = getMoodLabel(affinity);
-      characterImage.src = getCharacterImageSrc(affinity);
+      const nextSrc = getCharacterImageSrc(affinity);
+      if (characterImage.getAttribute("src") !== nextSrc) {
+        window.clearTimeout(imageTransitionTimer);
+        characterImage.classList.add("is-changing");
+        imageTransitionTimer = window.setTimeout(() => {
+          characterImage.src = nextSrc;
+          characterImage.classList.remove("is-changing");
+        }, 120);
+      }
       localStorage.setItem("arin.affinity", String(affinity));
       localStorage.removeItem("arin.affection");
       localStorage.removeItem("arin.moodScore");
@@ -833,20 +879,54 @@
         // Hidden tag format is the primary response contract.
       }
 
-      const tagPattern = /\[\s*호감도\s*:\s*(\d{1,3})\s*\]/g;
-      let parsedAffinity = null;
-      let match;
-
-      while ((match = tagPattern.exec(rawText)) !== null) {
-        parsedAffinity = clamp(Number(match[1]), 0, 100);
-      }
-
-      const reply = normalizeReply(rawText.replace(tagPattern, "").trim());
+      const affinitySignal = extractAffinitySignal(rawText);
+      const reply = normalizeReply(cleanAffinitySignals(rawText).trim());
 
       return {
         reply: reply || "하... 말문이 막혔잖아. 네가 책임져.",
-        nextAffinity: parsedAffinity ?? estimateAffinityFallback(userText, reply)
+        nextAffinity: affinitySignal ?? estimateAffinityFallback(userText, reply)
       };
+    }
+
+    function extractAffinitySignal(rawText) {
+      const deltaPatterns = [
+        /[\[(]\s*호감도\s*[:：]?\s*([+-]\d{1,3})\s*[\])]/g,
+        /호감도(?:는|가)?\s*([+-]\d{1,3})/g,
+        /호감도(?:는|가)?\s*(\d{1,2})\s*(?:올랐|오른|증가|늘었|상승)/g,
+        /호감도(?:는|가)?\s*(\d{1,2})\s*(?:내렸|떨어|감소|하락|깎)/g
+      ];
+      const absolutePatterns = [
+        /[\[(]\s*호감도\s*[:：]\s*(\d{1,3})\s*[\])]/g,
+        /호감도(?:는|가)?\s*(\d{1,3})\s*(?!\s*(?:올랐|오른|증가|늘었|상승|내렸|떨어|감소|하락|깎))/g
+      ];
+
+      let nextAffinity = null;
+
+      deltaPatterns.forEach((pattern, index) => {
+        let match;
+        while ((match = pattern.exec(rawText)) !== null) {
+          const amount = Math.abs(Number(match[1]));
+          const signedDelta = index === 3 ? -amount : Number(match[1]);
+          nextAffinity = clamp(affinity + signedDelta, 0, 100);
+        }
+      });
+
+      absolutePatterns.forEach((pattern) => {
+        let match;
+        while ((match = pattern.exec(rawText)) !== null) {
+          nextAffinity = clamp(Number(match[1]), 0, 100);
+        }
+      });
+
+      return nextAffinity;
+    }
+
+    function cleanAffinitySignals(rawText) {
+      return rawText
+        .replace(/[\[(]\s*호감도\s*[:：]?\s*[+-]?\d{1,3}\s*[\])]/g, "")
+        .replace(/^\s*호감도(?:는|가)?\s*[+-]\d{1,3}\s*$/gm, "")
+        .replace(/^\s*호감도(?:는|가)?\s*\d{1,3}\s*(?:올랐|오른|증가|늘었|상승|내렸|떨어|감소|하락|깎).*$/gm, "")
+        .trim();
     }
 
     function normalizeReply(reply) {
@@ -862,9 +942,17 @@
       return `${trimmed} 말해. 그렇게 어중간하게 굴면 내가 더 신경 쓰이잖아.`;
     }
 
+    function getAffinityEvent(previousAffinity, nextAffinity) {
+      return AFFINITY_EVENTS.find(
+        (event) => previousAffinity < event.threshold && nextAffinity >= event.threshold
+      );
+    }
+
     function applyAffinity(nextAffinity) {
+      const previousAffinity = affinity;
       affinity = clamp(Number(nextAffinity), 0, 100);
       updateStatusUI();
+      return getAffinityEvent(previousAffinity, affinity);
     }
 
     function getStorageKey(engine) {
@@ -944,6 +1032,16 @@
       return localStorage.getItem(getStorageKey(currentEngine)) || "";
     }
 
+    function getContextConversation() {
+      return conversation.slice(-MAX_CONTEXT_TURNS);
+    }
+
+    function trimConversationContext() {
+      if (conversation.length > MAX_CONTEXT_TURNS) {
+        conversation.splice(0, conversation.length - MAX_CONTEXT_TURNS);
+      }
+    }
+
     function scrollToBottom() {
       chatList.scrollTop = chatList.scrollHeight;
     }
@@ -972,6 +1070,10 @@
       chatList.appendChild(row);
       scrollToBottom();
       return row;
+    }
+
+    function addSystemMessage(text) {
+      return addMessage(text, "system");
     }
 
     function addRetryMessage(text, retryText) {
@@ -1087,7 +1189,7 @@
     function buildOpenAIRequest(userText) {
       const messages = [
         { role: "system", content: buildSystemPrompt() },
-        ...conversation.map((turn) => ({
+        ...getContextConversation().map((turn) => ({
           role: turn.role === "model" ? "assistant" : "user",
           content: turn.text
         })),
@@ -1114,7 +1216,7 @@
 
     function buildGeminiRequest(userText, modelName = MODE_META.gemini.model) {
       const contents = [
-        ...conversation.map((turn) => ({
+        ...getContextConversation().map((turn) => ({
           role: turn.role,
           parts: [{ text: turn.text }]
         })),
@@ -1283,7 +1385,11 @@
         addMessage(parsed.reply, "ai");
         conversation.push({ role: "user", text: message });
         conversation.push({ role: "model", text: parsed.reply });
-        applyAffinity(parsed.nextAffinity);
+        trimConversationContext();
+        const affinityEvent = applyAffinity(parsed.nextAffinity);
+        if (affinityEvent) {
+          addSystemMessage(affinityEvent.message);
+        }
       } catch (error) {
         typingRow.remove();
         updateModeUI();
