@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>서아린 AI 채팅</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --pink-50: #fff7fa;
+      --pink-100: #ffeef5;
+      --pink-200: #ffd7e4;
+      --pink-300: #ffc1d7;
+      --pink-500: #ff74a2;
+      --pink-600: #d96186;
+      --text: #3f2f35;
+      --muted: #9a6979;
+      --line: #f7dce6;
+      --white: #ffffff;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo",
+        "Noto Sans KR", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(255, 190, 210, 0.34), transparent 34%),
+        linear-gradient(135deg, var(--pink-50) 0%, #ffffff 45%, var(--pink-100) 100%);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(100%, 460px);
+      height: min(900px, calc(100vh - 48px));
+      min-height: 620px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(255, 176, 202, 0.5);
+      border-radius: 28px;
+      box-shadow: 0 24px 70px rgba(235, 120, 160, 0.2);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      backdrop-filter: blur(18px);
+    }
+
+    header {
+      padding: 18px 20px 14px;
+      background: linear-gradient(180deg, #fff 0%, var(--pink-50) 100%);
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .profile {
+      min-width: 0;
+    }
+
+    .name-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .name {
+      font-size: 22px;
+      font-weight: 800;
+      color: #30242a;
+    }
+
+    .mode-badge {
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #fff0f5;
+      border: 1px solid var(--pink-200);
+      color: var(--pink-600);
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .subtitle {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status {
+      flex-shrink: 0;
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: #fff0f5;
+      border: 1px solid var(--pink-200);
+      color: var(--pink-600);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.35;
+      text-align: right;
+    }
+
+    .icon-button {
+      width: 38px;
+      height: 38px;
+      border: 1px solid var(--pink-200);
+      border-radius: 50%;
+      background: var(--white);
+      color: var(--pink-600);
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(255, 116, 162, 0.12);
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 12px 18px 18px;
+      gap: 10px;
+    }
+
+    .character-frame {
+      width: min(100%, 360px);
+      aspect-ratio: 16 / 9;
+      margin: 0 auto;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #fff9fb 0%, var(--pink-100) 100%);
+      border: 1px solid rgba(255, 199, 219, 0.85);
+      box-shadow: 0 12px 28px rgba(213, 118, 150, 0.16);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .character-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      padding: 6px;
+    }
+
+    .chat-panel {
+      flex: 1;
+      min-height: 0;
+      background: #fff8fb;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scroll-behavior: smooth;
+    }
+
+    .chat-list::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .chat-list::-webkit-scrollbar-thumb {
+      background: #f3bfd0;
+      border-radius: 999px;
+    }
+
+    .message-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 88%;
+      animation: rise 0.18s ease-out;
+    }
+
+    .message-row.ai {
+      align-self: flex-start;
+    }
+
+    .message-row.user {
+      align-self: flex-end;
+      justify-content: flex-end;
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ffd9e6, #fff);
+      border: 1px solid #ffc7db;
+      display: grid;
+      place-items: center;
+      color: #c95d83;
+      font-size: 13px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .bubble {
+      position: relative;
+      padding: 11px 14px;
+      border-radius: 18px;
+      font-size: 15px;
+      line-height: 1.48;
+      word-break: break-word;
+      box-shadow: 0 4px 14px rgba(194, 104, 136, 0.08);
+      white-space: pre-wrap;
+    }
+
+    .ai .bubble {
+      background: var(--white);
+      border: 1px solid #f1d7e0;
+      color: #4b3a40;
+      border-bottom-left-radius: 6px;
+    }
+
+    .user .bubble {
+      background: #ffd6e4;
+      border: 1px solid var(--pink-300);
+      color: #442833;
+      border-bottom-right-radius: 6px;
+    }
+
+    .typing .bubble {
+      color: var(--muted);
+    }
+
+    .retry-button {
+      width: auto;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: #fff6fa;
+      color: var(--pink-600);
+      border: 1px solid var(--pink-200);
+      box-shadow: none;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .input-area {
+      padding: 14px;
+      background: var(--white);
+      border-top: 1px solid var(--line);
+      display: flex;
+      gap: 10px;
+    }
+
+    input,
+    select {
+      height: 46px;
+      border: 1px solid #f2c9d7;
+      border-radius: 999px;
+      padding: 0 16px;
+      outline: none;
+      background: #fff9fb;
+      color: var(--text);
+      font-size: 15px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: #ef91b0;
+      box-shadow: 0 0 0 4px rgba(239, 145, 176, 0.16);
+    }
+
+    #messageInput {
+      flex: 1;
+      min-width: 0;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ff98b8, var(--pink-500));
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(255, 116, 162, 0.28);
+      transition: transform 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover {
+      filter: brightness(1.03);
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+      transform: none;
+    }
+
+    .send-button {
+      width: 76px;
+      height: 46px;
+      flex-shrink: 0;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgba(63, 47, 53, 0.32);
+      backdrop-filter: blur(8px);
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal {
+      width: min(100%, 420px);
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--pink-200);
+      border-radius: 24px;
+      box-shadow: 0 24px 70px rgba(120, 63, 82, 0.24);
+      padding: 22px;
+    }
+
+    .modal h2 {
+      font-size: 21px;
+      color: #30242a;
+      margin-bottom: 6px;
+    }
+
+    .modal p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 800;
+      color: #6f4655;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      border-radius: 14px;
+    }
+
+    .help-box {
+      margin-top: 4px;
+      border: 1px solid var(--pink-200);
+      border-radius: 16px;
+      background: #fff9fb;
+      overflow: hidden;
+    }
+
+    .help-box summary {
+      cursor: pointer;
+      padding: 12px 14px;
+      color: #6f4655;
+      font-size: 13px;
+      font-weight: 800;
+      list-style-position: inside;
+    }
+
+    .help-content {
+      display: grid;
+      gap: 12px;
+      padding: 0 14px 14px;
+      color: #604650;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .help-content strong {
+      color: #3f2f35;
+      font-size: 13px;
+    }
+
+    .help-content ol {
+      margin-left: 18px;
+    }
+
+    .help-content a {
+      color: var(--pink-600);
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .help-content a:hover {
+      text-decoration: underline;
+    }
+
+    .security-note {
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: #fff0f5;
+      border: 1px solid #f8c8d7;
+      color: #8a4a5e;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .modal-actions button {
+      flex: 1;
+      height: 46px;
+    }
+
+    .reset-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .reset-actions button {
+      min-height: 42px;
+      padding: 0 12px;
+      font-size: 13px;
+    }
+
+    .secondary-button {
+      background: #fff6fa;
+      color: var(--pink-600);
+      border: 1px solid var(--pink-200);
+      box-shadow: none;
+    }
+
+    .danger-button {
+      background: #fff;
+      color: #c2415d;
+      border: 1px solid #f6b7c7;
+      box-shadow: none;
+    }
+
+    .error-text {
+      min-height: 18px;
+      margin-top: 8px;
+      color: #c2415d;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 520px) {
+      body {
+        padding: 0;
+        background: var(--pink-50);
+      }
+
+      .app {
+        width: 100%;
+        height: 100vh;
+        min-height: 100vh;
+        border-radius: 0;
+        border: 0;
+      }
+
+      header {
+        padding: 15px 14px 13px;
+        gap: 10px;
+      }
+
+      .name {
+        font-size: 20px;
+      }
+
+      .mode-badge {
+        font-size: 10px;
+      }
+
+      .status {
+        font-size: 11px;
+        padding: 8px 10px;
+      }
+
+      .icon-button {
+        width: 36px;
+        height: 36px;
+      }
+
+      main {
+        padding: 10px 14px 14px;
+        gap: 10px;
+      }
+
+      .character-frame {
+        width: min(100%, 330px);
+        border-radius: 20px;
+      }
+
+      .chat-list {
+        padding: 16px 13px;
+      }
+
+      .message-row {
+        max-width: 92%;
+      }
+
+      .bubble {
+        font-size: 14px;
+      }
+
+      .input-area {
+        padding: 12px;
+      }
+
+      .send-button {
+        width: 68px;
+      }
+
+      .reset-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="profile">
+        <div class="name-line">
+          <div class="name">서아린</div>
+          <div class="mode-badge" id="modeBadge">Mode: Gemini</div>
+        </div>
+        <div class="subtitle">AI 연애 시뮬레이션 채팅</div>
+      </div>
+      <div class="status-wrap">
+        <div class="status">
+          호감도: <span id="affinityValue">15</span>/100 | 기분: <span id="moodValue">삐짐</span>
+        </div>
+        <button class="icon-button" id="settingsButton" type="button" aria-label="API 설정">⚙</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="character-frame" aria-label="서아린 캐릭터 이미지">
+        <img id="character-image" src="Resource/arin_level0.png" alt="서아린 캐릭터 이미지" />
+      </section>
+
+      <section class="chat-panel" aria-label="대화창">
+        <div class="chat-list" id="chatList">
+          <div class="message-row ai">
+            <div class="avatar">린</div>
+            <div class="bubble">왔어? 딱히 기다린 건 아니거든. 그냥... 심심해서 앉아 있었을 뿐이야.</div>
+          </div>
+        </div>
+
+        <form class="input-area" id="chatForm">
+          <input
+            id="messageInput"
+            type="text"
+            placeholder="아린에게 메시지 보내기"
+            autocomplete="off"
+          />
+          <button class="send-button" id="sendButton" type="submit">전송</button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="apiModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">API 설정</h2>
+      <p>대화에 사용할 AI 엔진을 선택하고 해당 API 키를 입력하세요. 키는 이 브라우저의 localStorage에만 저장됩니다.</p>
+
+      <div class="field">
+        <label for="engineSelect">엔진 선택</label>
+        <select id="engineSelect">
+          <option value="gemini">Google Gemini</option>
+          <option value="openai">OpenAI ChatGPT</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="apiKeyInput" id="apiKeyLabel">Gemini API Key</label>
+        <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
+      </div>
+
+      <details class="help-box">
+        <summary>API 키 발급 Help</summary>
+        <div class="help-content">
+          <div>
+            <strong>OpenAI ChatGPT</strong>
+            <ol>
+              <li><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI API Keys</a> 페이지에 로그인합니다.</li>
+              <li>프로젝트를 선택한 뒤 새 secret key를 만듭니다.</li>
+              <li>생성된 키를 복사해서 이 창의 OpenAI API Key에 붙여넣습니다.</li>
+            </ol>
+          </div>
+          <div>
+            <strong>Google Gemini</strong>
+            <ol>
+              <li><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio API Keys</a> 페이지에 로그인합니다.</li>
+              <li>프로젝트를 선택하거나 만든 뒤 API key를 생성합니다.</li>
+              <li>생성된 키를 복사해서 이 창의 Gemini API Key에 붙여넣습니다.</li>
+            </ol>
+          </div>
+          <div class="security-note">
+            이 화면의 키 저장은 로컬 테스트용입니다. 실제 서비스에서는 브라우저에 API 키를 직접 노출하지 말고 서버를 통해 호출하세요.
+          </div>
+        </div>
+      </details>
+
+      <div class="error-text" id="modalError"></div>
+
+      <div class="modal-actions">
+        <button class="secondary-button" id="closeModalButton" type="button">닫기</button>
+        <button id="saveSettingsButton" type="button">저장</button>
+      </div>
+      <div class="reset-actions">
+        <button class="secondary-button" id="clearCurrentKeyButton" type="button">현재 키 지우기</button>
+        <button class="secondary-button" id="resetGameButton" type="button">게임 초기화</button>
+        <button class="danger-button" id="resetAllButton" type="button">전체 초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE_PERSONA =
+      "이름: 서아린, 24세 공대생, 은발 단발, 금테 안경, 츤데레 소꿉친구 라이벌. 말투는 차갑고 냉소적이며 독설을 날리지만 속으론 걱정함. 한국어로만 답하고, 한 번에 2~4문장으로 말해. 단답으로 대화를 끊지 말고, 사용자의 말이 짧거나 애매해도 츤데레식으로 받아치며 대화를 이어가. 모든 문장은 반드시 자연스러운 종결어미로 끝내고, 조사나 연결어미에서 문장을 끊지 마. 마지막에는 가볍게 되묻거나 다음 말을 유도해.";
+
+    const MODE_META = {
+      gemini: {
+        label: "Gemini",
+        model: "gemini-2.5-flash",
+        fallbackModel: "gemini-2.5-flash-lite",
+        keyLabel: "Gemini API Key",
+        placeholder: "AIza..."
+      },
+      openai: {
+        label: "ChatGPT",
+        model: "gpt-4o-mini",
+        keyLabel: "OpenAI API Key",
+        placeholder: "sk-..."
+      }
+    };
+
+    const chatForm = document.getElementById("chatForm");
+    const chatList = document.getElementById("chatList");
+    const messageInput = document.getElementById("messageInput");
+    const sendButton = document.getElementById("sendButton");
+    const affinityValue = document.getElementById("affinityValue");
+    const moodValue = document.getElementById("moodValue");
+    const characterImage = document.getElementById("character-image");
+    const modeBadge = document.getElementById("modeBadge");
+    const apiModal = document.getElementById("apiModal");
+    const settingsButton = document.getElementById("settingsButton");
+    const closeModalButton = document.getElementById("closeModalButton");
+    const saveSettingsButton = document.getElementById("saveSettingsButton");
+    const clearCurrentKeyButton = document.getElementById("clearCurrentKeyButton");
+    const resetGameButton = document.getElementById("resetGameButton");
+    const resetAllButton = document.getElementById("resetAllButton");
+    const engineSelect = document.getElementById("engineSelect");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const apiKeyLabel = document.getElementById("apiKeyLabel");
+    const modalError = document.getElementById("modalError");
+
+    let currentEngine = localStorage.getItem("arin.engine") || "gemini";
+    let isSending = false;
+    let affinity = Number(localStorage.getItem("arin.affinity") || localStorage.getItem("arin.affection")) || 15;
+    const conversation = [];
+    const INITIAL_GREETING = "왔어? 딱히 기다린 건 아니거든. 그냥... 심심해서 앉아 있었을 뿐이야.";
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function getMoodLabel(value) {
+      if (value >= 80) return "설렘";
+      if (value >= 40) return "괜찮음";
+      if (value >= 20) return "무심함";
+      return "삐짐";
+    }
+
+    function getCharacterImageSrc(value) {
+      if (value >= 80) return "Resource/arin_level3.png";
+      if (value >= 40) return "Resource/arin_level2.png";
+      if (value >= 20) return "Resource/arin_level1.png";
+      return "Resource/arin_level0.png";
+    }
+
+    function updateStatusUI() {
+      affinityValue.textContent = affinity;
+      moodValue.textContent = getMoodLabel(affinity);
+      characterImage.src = getCharacterImageSrc(affinity);
+      localStorage.setItem("arin.affinity", String(affinity));
+      localStorage.removeItem("arin.affection");
+      localStorage.removeItem("arin.moodScore");
+    }
+
+    function buildSystemPrompt() {
+      return `${BASE_PERSONA}
+
+현재 호감도는 ${affinity}/100이다.
+유저의 말과 이전 대화 흐름을 보고 새 호감도를 0~100 사이 정수로 판단해.
+호감도는 갑자기 크게 바꾸지 말고 보통 -5~+5 범위에서 자연스럽게 조정해.
+답변 마지막 줄에 반드시 [호감도: 숫자] 형식의 숨김 태그를 붙여.
+숨김 태그 외에는 JSON이나 설명문을 붙이지 마.
+예: 흥, 그런 말로 내가 넘어갈 줄 알아? ...그래도 싫진 않았어. [호감도: 18]`;
+    }
+
+    function estimateAffinityFallback(userText, aiText) {
+      const text = `${userText} ${aiText}`.toLowerCase();
+      const positiveWords = ["고마", "좋아", "예뻐", "귀여", "멋져", "미안", "괜찮", "보고", "사랑", "걱정", "잘했", "대단"];
+      const playfulWords = ["ㅋㅋ", "ㅎㅎ", "장난", "놀자", "뭐해", "심심", "데이트", "밥", "커피"];
+      const negativeWords = ["싫어", "꺼져", "바보", "멍청", "짜증", "닥쳐", "최악", "노잼", "귀찮"];
+
+      let delta = 1;
+
+      if (positiveWords.some((word) => text.includes(word))) {
+        delta += 3;
+      }
+
+      if (playfulWords.some((word) => text.includes(word))) {
+        delta += 1;
+      }
+
+      if (negativeWords.some((word) => text.includes(word))) {
+        delta -= 4;
+      }
+
+      return clamp(affinity + delta, 0, 100);
+    }
+
+    function parseAIOutput(rawText, userText) {
+      const trimmed = rawText.trim();
+      const jsonCandidate = trimmed
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```$/i, "")
+        .trim();
+
+      try {
+        const parsed = JSON.parse(jsonCandidate);
+        if (parsed && typeof parsed === "object" && typeof parsed.reply === "string") {
+          const jsonAffinity =
+            Number.isFinite(Number(parsed.affinity)) ? Number(parsed.affinity) : null;
+          const jsonAffinityChange =
+            Number.isFinite(Number(parsed.affinity_change)) ? Number(parsed.affinity_change) : null;
+
+          return {
+            reply: normalizeReply(parsed.reply.trim()) || "하... 말문이 막혔잖아. 네가 책임져.",
+            nextAffinity: jsonAffinity !== null
+              ? clamp(jsonAffinity, 0, 100)
+              : clamp(affinity + (jsonAffinityChange ?? 0), 0, 100)
+          };
+        }
+      } catch (error) {
+        // Hidden tag format is the primary response contract.
+      }
+
+      const tagPattern = /\[\s*호감도\s*:\s*(\d{1,3})\s*\]/g;
+      let parsedAffinity = null;
+      let match;
+
+      while ((match = tagPattern.exec(rawText)) !== null) {
+        parsedAffinity = clamp(Number(match[1]), 0, 100);
+      }
+
+      const reply = normalizeReply(rawText.replace(tagPattern, "").trim());
+
+      return {
+        reply: reply || "하... 말문이 막혔잖아. 네가 책임져.",
+        nextAffinity: parsedAffinity ?? estimateAffinityFallback(userText, reply)
+      };
+    }
+
+    function normalizeReply(reply) {
+      if (!reply) return reply;
+
+      const trimmed = reply.trim();
+      const incompleteEndingPattern = /(네가|내가|너는|나는|길이나|제대로|그래도|근데|그런데|하지만|그리고|그러니까|아니면|해서|하고|하다가|라서|니까|인데|처럼|보다|까지|부터|이나|나|을|를|이|가|은|는|도|에|에서|으로|로|와|과)$/;
+
+      if (!incompleteEndingPattern.test(trimmed)) {
+        return trimmed;
+      }
+
+      return `${trimmed} 말해. 그렇게 어중간하게 굴면 내가 더 신경 쓰이잖아.`;
+    }
+
+    function applyAffinity(nextAffinity) {
+      affinity = clamp(Number(nextAffinity), 0, 100);
+      updateStatusUI();
+    }
+
+    function getStorageKey(engine) {
+      return `arin.apiKey.${engine}`;
+    }
+
+    function getCurrentApiKey() {
+      return localStorage.getItem(getStorageKey(currentEngine)) || "";
+    }
+
+    function scrollToBottom() {
+      chatList.scrollTop = chatList.scrollHeight;
+    }
+
+    function clearChatHistory() {
+      chatList.innerHTML = "";
+      addMessage(INITIAL_GREETING, "ai");
+    }
+
+    function addMessage(text, sender, extraClass = "") {
+      const row = document.createElement("div");
+      row.className = `message-row ${sender} ${extraClass}`.trim();
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+
+      if (sender === "ai") {
+        const avatar = document.createElement("div");
+        avatar.className = "avatar";
+        avatar.textContent = "린";
+        row.appendChild(avatar);
+      }
+
+      row.appendChild(bubble);
+      chatList.appendChild(row);
+      scrollToBottom();
+      return row;
+    }
+
+    function addRetryMessage(text, retryText) {
+      const row = addMessage(text, "ai", "error-message");
+      const retryButton = document.createElement("button");
+      retryButton.className = "retry-button";
+      retryButton.type = "button";
+      retryButton.textContent = "재시도";
+      retryButton.addEventListener("click", () => {
+        retryButton.disabled = true;
+        sendUserMessage(retryText, { showUserBubble: false });
+      });
+      row.appendChild(retryButton);
+      scrollToBottom();
+      return row;
+    }
+
+    function updateModeUI() {
+      const meta = MODE_META[currentEngine];
+      modeBadge.textContent = `Mode: ${meta.label}`;
+      engineSelect.value = currentEngine;
+      apiKeyLabel.textContent = meta.keyLabel;
+      apiKeyInput.placeholder = meta.placeholder;
+      apiKeyInput.value = localStorage.getItem(getStorageKey(currentEngine)) || "";
+    }
+
+    function openModal() {
+      modalError.textContent = "";
+      updateModeUI();
+      apiModal.classList.add("open");
+      setTimeout(() => apiKeyInput.focus(), 0);
+    }
+
+    function closeModal() {
+      apiModal.classList.remove("open");
+      messageInput.focus();
+    }
+
+    function saveSettings() {
+      const engine = engineSelect.value;
+      const key = apiKeyInput.value.trim();
+
+      if (!key) {
+        modalError.textContent = "선택한 엔진의 API 키를 입력해야 합니다.";
+        return;
+      }
+
+      currentEngine = engine;
+      localStorage.setItem("arin.engine", currentEngine);
+      localStorage.setItem(getStorageKey(currentEngine), key);
+      updateModeUI();
+      closeModal();
+    }
+
+    function clearCurrentKey() {
+      const engine = engineSelect.value;
+      localStorage.removeItem(getStorageKey(engine));
+      apiKeyInput.value = "";
+      modalError.textContent = `${MODE_META[engine].label} API 키를 지웠습니다.`;
+      updateModeUI();
+    }
+
+    function resetGameState() {
+      const confirmed = window.confirm("호감도, 기분, 대화 내역을 초기화할까요? API 키는 그대로 둡니다.");
+      if (!confirmed) return;
+
+      affinity = 15;
+      conversation.length = 0;
+      localStorage.removeItem("arin.affinity");
+      localStorage.removeItem("arin.affection");
+      localStorage.removeItem("arin.moodScore");
+      updateStatusUI();
+      clearChatHistory();
+      modalError.textContent = "게임 진행 상태를 초기화했습니다.";
+    }
+
+    function resetAllSettings() {
+      const confirmed = window.confirm("저장된 Gemini/OpenAI API 키와 엔진 선택을 모두 초기화할까요?");
+      if (!confirmed) return;
+
+      localStorage.removeItem("arin.engine");
+      localStorage.removeItem(getStorageKey("gemini"));
+      localStorage.removeItem(getStorageKey("openai"));
+      localStorage.removeItem("arin.affinity");
+      localStorage.removeItem("arin.affection");
+      localStorage.removeItem("arin.moodScore");
+      currentEngine = "gemini";
+      affinity = 15;
+      conversation.length = 0;
+      modalError.textContent = "저장된 API 설정을 모두 초기화했습니다.";
+      updateModeUI();
+      updateStatusUI();
+      clearChatHistory();
+    }
+
+    function buildOpenAIRequest(userText) {
+      const messages = [
+        { role: "system", content: buildSystemPrompt() },
+        ...conversation.map((turn) => ({
+          role: turn.role === "model" ? "assistant" : "user",
+          content: turn.text
+        })),
+        { role: "user", content: userText }
+      ];
+
+      return {
+        url: "https://api.openai.com/v1/chat/completions",
+        options: {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getCurrentApiKey()}`
+          },
+          body: JSON.stringify({
+            model: MODE_META.openai.model,
+            messages,
+            temperature: 0.8,
+            max_tokens: 160
+          })
+        }
+      };
+    }
+
+    function buildGeminiRequest(userText, modelName = MODE_META.gemini.model) {
+      const contents = [
+        ...conversation.map((turn) => ({
+          role: turn.role,
+          parts: [{ text: turn.text }]
+        })),
+        {
+          role: "user",
+          parts: [{ text: userText }]
+        }
+      ];
+
+      return {
+        url: `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
+        options: {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": getCurrentApiKey()
+          },
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [{ text: buildSystemPrompt() }]
+            },
+            contents,
+            generationConfig: {
+              temperature: 0.8,
+              maxOutputTokens: 160
+            }
+          })
+        }
+      };
+    }
+
+    function parseOpenAIResponse(data) {
+      return data?.choices?.[0]?.message?.content?.trim() || "";
+    }
+
+    function parseGeminiResponse(data) {
+      return (
+        data?.candidates?.[0]?.content?.parts
+          ?.map((part) => part.text || "")
+          .join("")
+          .trim() || ""
+      );
+    }
+
+    function isTemporaryGeminiError(error) {
+      const message = String(error.message || "").toLowerCase();
+      return (
+        error.status === 429 ||
+        error.status === 503 ||
+        message.includes("high demand") ||
+        message.includes("overloaded") ||
+        message.includes("temporarily") ||
+        message.includes("try again later")
+      );
+    }
+
+    function formatUserFacingError(error) {
+      if (currentEngine === "gemini" && isTemporaryGeminiError(error)) {
+        return "하... 너랑 대화하려는 사람이 나뿐인 줄 알아? 지금 서버 터졌으니까 좀 이따가 다시 말 걸어. 멍하니 있지 말고!";
+      }
+
+      return `하... 설정부터 확인해. ${error.message}`;
+    }
+
+    function getErrorMessage(error) {
+      return error.userMessage || formatUserFacingError(error);
+    }
+
+    async function fetchJson(request) {
+      const response = await fetch(request.url, request.options);
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const message =
+          data?.error?.message ||
+          data?.error?.status ||
+          `요청 실패: HTTP ${response.status}`;
+        const error = new Error(message);
+        error.status = response.status;
+        throw error;
+      }
+
+      return data;
+    }
+
+    async function requestGemini(userText) {
+      const models = [MODE_META.gemini.model, MODE_META.gemini.fallbackModel];
+      let lastError;
+      let didFallback = false;
+
+      for (const modelName of models) {
+        try {
+          const data = await fetchJson(buildGeminiRequest(userText, modelName));
+          const answer = parseGeminiResponse(data);
+
+          if (!answer) {
+            throw new Error("응답 텍스트를 찾지 못했습니다.");
+          }
+
+          return {
+            answer,
+            usedModel: modelName
+          };
+        } catch (error) {
+          lastError = error;
+          if (modelName === models[models.length - 1] || !isTemporaryGeminiError(error)) {
+            if (didFallback && isTemporaryGeminiError(error)) {
+              error.userMessage =
+                "하... 너랑 대화하려는 사람이 나뿐인 줄 알아? 지금 서버 터졌으니까 좀 이따가 다시 말 걸어. 멍하니 있지 말고!";
+            }
+            throw error;
+          }
+          didFallback = true;
+        }
+      }
+
+      throw lastError;
+    }
+
+    async function requestAI(userText) {
+      if (currentEngine === "gemini") {
+        const result = await requestGemini(userText);
+        if (result.usedModel === MODE_META.gemini.fallbackModel) {
+          modeBadge.textContent = "Mode: Gemini Lite";
+        } else {
+          modeBadge.textContent = "Mode: Gemini";
+        }
+        return result.answer;
+      }
+
+      const data = await fetchJson(buildOpenAIRequest(userText));
+      const answer = parseOpenAIResponse(data);
+
+      if (!answer) {
+        throw new Error("응답 텍스트를 찾지 못했습니다.");
+      }
+
+      return answer;
+    }
+
+    async function sendUserMessage(message, options = {}) {
+      const { showUserBubble = true } = options;
+      if (!message || isSending) return;
+      if (!getCurrentApiKey()) {
+        openModal();
+        modalError.textContent = "대화 전에 선택한 엔진의 API 키를 저장하세요.";
+        return;
+      }
+
+      isSending = true;
+      sendButton.disabled = true;
+      messageInput.disabled = true;
+
+      if (showUserBubble) {
+        addMessage(message, "user");
+      }
+      messageInput.value = "";
+      const typingRow = addMessage("생각 중...", "ai", "typing");
+
+      try {
+        const rawAnswer = await requestAI(message);
+        const parsed = parseAIOutput(rawAnswer, message);
+        typingRow.remove();
+        addMessage(parsed.reply, "ai");
+        conversation.push({ role: "user", text: message });
+        conversation.push({ role: "model", text: parsed.reply });
+        applyAffinity(parsed.nextAffinity);
+      } catch (error) {
+        typingRow.remove();
+        updateModeUI();
+        addRetryMessage(getErrorMessage(error), message);
+      } finally {
+        isSending = false;
+        sendButton.disabled = false;
+        messageInput.disabled = false;
+        messageInput.focus();
+        scrollToBottom();
+      }
+    }
+
+    async function handleSubmit(event) {
+      event.preventDefault();
+
+      const message = messageInput.value.trim();
+      await sendUserMessage(message);
+    }
+
+    chatForm.addEventListener("submit", handleSubmit);
+    settingsButton.addEventListener("click", openModal);
+    closeModalButton.addEventListener("click", closeModal);
+    saveSettingsButton.addEventListener("click", saveSettings);
+    clearCurrentKeyButton.addEventListener("click", clearCurrentKey);
+    resetGameButton.addEventListener("click", resetGameState);
+    resetAllButton.addEventListener("click", resetAllSettings);
+
+    engineSelect.addEventListener("change", () => {
+      currentEngine = engineSelect.value;
+      localStorage.setItem("arin.engine", currentEngine);
+      updateModeUI();
+      modalError.textContent = "";
+    });
+
+    apiModal.addEventListener("click", (event) => {
+      if (event.target === apiModal && getCurrentApiKey()) {
+        closeModal();
+      }
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && apiModal.classList.contains("open") && getCurrentApiKey()) {
+        closeModal();
+      }
+    });
+
+    window.addEventListener("load", () => {
+      updateStatusUI();
+      updateModeUI();
+      scrollToBottom();
+      if (!getCurrentApiKey()) {
+        openModal();
+      }
+    });
+  </script>
+</body>
+</html>
