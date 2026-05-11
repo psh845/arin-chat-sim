@@ -386,6 +386,16 @@
       border-radius: 14px;
     }
 
+    .field input.hidden {
+      display: none;
+    }
+
+    .field-hint {
+      color: #9a6b7b;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
     .help-box {
       margin-top: 4px;
       border: 1px solid var(--pink-200);
@@ -616,7 +626,7 @@
   <div class="modal-backdrop" id="apiModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
       <h2 id="modalTitle">API 설정</h2>
-      <p>대화에 사용할 AI 엔진을 선택하고 해당 API 키를 입력하세요. 키는 이 브라우저의 localStorage에만 저장됩니다.</p>
+      <p>대화에 사용할 AI 엔진과 모델을 선택하고 해당 API 키를 입력하세요. 키는 이 브라우저의 localStorage에만 저장됩니다.</p>
 
       <div class="field">
         <label for="engineSelect">엔진 선택</label>
@@ -624,6 +634,13 @@
           <option value="gemini">Google Gemini</option>
           <option value="openai">OpenAI ChatGPT</option>
         </select>
+      </div>
+
+      <div class="field">
+        <label for="modelSelect">모델 선택</label>
+        <select id="modelSelect"></select>
+        <input id="customModelInput" class="hidden" type="text" placeholder="모델명을 직접 입력하세요" autocomplete="off" />
+        <small class="field-hint" id="modelHint">선택한 엔진에 맞는 모델만 표시됩니다.</small>
       </div>
 
       <div class="field">
@@ -680,13 +697,22 @@
         model: "gemini-2.5-flash-lite",
         fallbackModel: "gemini-2.5-flash",
         keyLabel: "Gemini API Key",
-        placeholder: "AIza..."
+        placeholder: "AIza...",
+        models: [
+          { value: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite" },
+          { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+          { value: "custom", label: "직접 입력" }
+        ]
       },
       openai: {
         label: "ChatGPT",
         model: "gpt-4o-mini",
         keyLabel: "OpenAI API Key",
-        placeholder: "sk-..."
+        placeholder: "sk-...",
+        models: [
+          { value: "gpt-4o-mini", label: "GPT-4o mini" },
+          { value: "custom", label: "직접 입력" }
+        ]
       }
     };
 
@@ -706,6 +732,9 @@
     const resetGameButton = document.getElementById("resetGameButton");
     const resetAllButton = document.getElementById("resetAllButton");
     const engineSelect = document.getElementById("engineSelect");
+    const modelSelect = document.getElementById("modelSelect");
+    const customModelInput = document.getElementById("customModelInput");
+    const modelHint = document.getElementById("modelHint");
     const apiKeyInput = document.getElementById("apiKeyInput");
     const apiKeyLabel = document.getElementById("apiKeyLabel");
     const modalError = document.getElementById("modalError");
@@ -842,6 +871,75 @@
       return `arin.apiKey.${engine}`;
     }
 
+    function getModelStorageKey(engine) {
+      return `arin.model.${engine}`;
+    }
+
+    function getCustomModelStorageKey(engine) {
+      return `arin.customModel.${engine}`;
+    }
+
+    function getSavedModelValue(engine) {
+      const meta = MODE_META[engine];
+      const saved = localStorage.getItem(getModelStorageKey(engine));
+      const values = meta.models.map((model) => model.value);
+      return values.includes(saved) ? saved : meta.model;
+    }
+
+    function getSelectedModel(engine = currentEngine) {
+      const selectedValue =
+        engine === engineSelect.value ? modelSelect.value : getSavedModelValue(engine);
+
+      if (selectedValue === "custom") {
+        return (
+          localStorage.getItem(getCustomModelStorageKey(engine)) ||
+          customModelInput.value.trim() ||
+          MODE_META[engine].model
+        );
+      }
+
+      return selectedValue || MODE_META[engine].model;
+    }
+
+    function getModelLabel(engine = currentEngine, modelName = getSelectedModel(engine)) {
+      const meta = MODE_META[engine];
+      const preset = meta.models.find((model) => model.value === modelName);
+      if (preset) return preset.label;
+      if (modelName.includes("flash-lite")) return "Gemini Lite";
+      if (modelName.includes("flash")) return "Gemini Flash";
+      if (modelName.includes("gpt-4o-mini")) return "ChatGPT mini";
+      return `${meta.label} Custom`;
+    }
+
+    function updateModeBadge(modelName = getSelectedModel(currentEngine)) {
+      modeBadge.textContent = `Mode: ${getModelLabel(currentEngine, modelName)}`;
+    }
+
+    function updateModelOptions(engine) {
+      const meta = MODE_META[engine];
+      const savedValue = getSavedModelValue(engine);
+      modelSelect.innerHTML = "";
+
+      meta.models.forEach((model) => {
+        const option = document.createElement("option");
+        option.value = model.value;
+        option.textContent = model.label;
+        modelSelect.appendChild(option);
+      });
+
+      modelSelect.value = savedValue;
+      customModelInput.value = localStorage.getItem(getCustomModelStorageKey(engine)) || "";
+      customModelInput.classList.toggle("hidden", savedValue !== "custom");
+      customModelInput.placeholder =
+        engine === "gemini" ? "예: gemini-2.5-flash-lite" : "예: gpt-4o-mini";
+      modelHint.textContent =
+        savedValue === "custom"
+          ? "새 모델을 시험할 때만 직접 입력하세요. 모델명이 틀리면 API가 실패합니다."
+          : engine === "gemini"
+            ? "선택한 모델이 일시 실패하면 다른 Gemini 후보로 한 번 더 재시도합니다."
+            : "OpenAI는 선택한 모델로 바로 요청합니다.";
+    }
+
     function getCurrentApiKey() {
       return localStorage.getItem(getStorageKey(currentEngine)) || "";
     }
@@ -893,8 +991,9 @@
 
     function updateModeUI() {
       const meta = MODE_META[currentEngine];
-      modeBadge.textContent = `Mode: ${meta.label}`;
       engineSelect.value = currentEngine;
+      updateModelOptions(currentEngine);
+      updateModeBadge();
       apiKeyLabel.textContent = meta.keyLabel;
       apiKeyInput.placeholder = meta.placeholder;
       apiKeyInput.value = localStorage.getItem(getStorageKey(currentEngine)) || "";
@@ -915,15 +1014,27 @@
     function saveSettings() {
       const engine = engineSelect.value;
       const key = apiKeyInput.value.trim();
+      const modelValue = modelSelect.value;
+      const customModel = customModelInput.value.trim();
 
       if (!key) {
         modalError.textContent = "선택한 엔진의 API 키를 입력해야 합니다.";
         return;
       }
 
+      if (modelValue === "custom" && !customModel) {
+        modalError.textContent = "직접 입력 모델명을 입력해야 합니다.";
+        customModelInput.focus();
+        return;
+      }
+
       currentEngine = engine;
       localStorage.setItem("arin.engine", currentEngine);
       localStorage.setItem(getStorageKey(currentEngine), key);
+      localStorage.setItem(getModelStorageKey(currentEngine), modelValue);
+      if (modelValue === "custom") {
+        localStorage.setItem(getCustomModelStorageKey(currentEngine), customModel);
+      }
       updateModeUI();
       closeModal();
     }
@@ -957,6 +1068,10 @@
       localStorage.removeItem("arin.engine");
       localStorage.removeItem(getStorageKey("gemini"));
       localStorage.removeItem(getStorageKey("openai"));
+      localStorage.removeItem(getModelStorageKey("gemini"));
+      localStorage.removeItem(getModelStorageKey("openai"));
+      localStorage.removeItem(getCustomModelStorageKey("gemini"));
+      localStorage.removeItem(getCustomModelStorageKey("openai"));
       localStorage.removeItem("arin.affinity");
       localStorage.removeItem("arin.affection");
       localStorage.removeItem("arin.moodScore");
@@ -988,7 +1103,7 @@
             Authorization: `Bearer ${getCurrentApiKey()}`
           },
           body: JSON.stringify({
-            model: MODE_META.openai.model,
+            model: getSelectedModel("openai"),
             messages,
             temperature: 0.8,
             max_tokens: 160
@@ -1086,7 +1201,12 @@
     }
 
     async function requestGemini(userText) {
-      const models = [MODE_META.gemini.model, MODE_META.gemini.fallbackModel];
+      const selectedModel = getSelectedModel("gemini");
+      const models = [
+        selectedModel,
+        MODE_META.gemini.model,
+        MODE_META.gemini.fallbackModel
+      ].filter((modelName, index, list) => modelName && list.indexOf(modelName) === index);
       let lastError;
       let didFallback = false;
 
@@ -1122,16 +1242,13 @@
     async function requestAI(userText) {
       if (currentEngine === "gemini") {
         const result = await requestGemini(userText);
-        if (result.usedModel.includes("flash-lite")) {
-          modeBadge.textContent = "Mode: Gemini Lite";
-        } else {
-          modeBadge.textContent = "Mode: Gemini";
-        }
+        updateModeBadge(result.usedModel);
         return result.answer;
       }
 
       const data = await fetchJson(buildOpenAIRequest(userText));
       const answer = parseOpenAIResponse(data);
+      updateModeBadge(getSelectedModel("openai"));
 
       if (!answer) {
         throw new Error("응답 텍스트를 찾지 못했습니다.");
@@ -1200,6 +1317,23 @@
       localStorage.setItem("arin.engine", currentEngine);
       updateModeUI();
       modalError.textContent = "";
+    });
+
+    modelSelect.addEventListener("change", () => {
+      const engine = engineSelect.value;
+      localStorage.setItem(getModelStorageKey(engine), modelSelect.value);
+      updateModelOptions(engine);
+      updateModeBadge(getSelectedModel(engine));
+      if (modelSelect.value === "custom") {
+        customModelInput.focus();
+      }
+      modalError.textContent = "";
+    });
+
+    customModelInput.addEventListener("input", () => {
+      const engine = engineSelect.value;
+      localStorage.setItem(getCustomModelStorageKey(engine), customModelInput.value.trim());
+      updateModeBadge(getSelectedModel(engine));
     });
 
     apiModal.addEventListener("click", (event) => {
